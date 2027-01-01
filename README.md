@@ -1,6 +1,6 @@
-<p align="center">
-  <img src="media/brand/banner.webp" alt="Intel.blood: an electrified blood drop with a blue Omega core. LLM kernels for Intel GPUs, compiled by Omega." width="100%">
-</p>
+<p align="center"><picture><source media="(prefers-color-scheme: light)" srcset="media/hub/head-intel-light.webp"><source media="(prefers-color-scheme: dark)" srcset="media/hub/head-intel.webp"><img src="media/hub/head-intel.webp" width="100%" alt="Intel.blood: LLM kernels for Intel GPUs, compiled by Omega. Its drop hops on a chip."></picture></p>
+
+<p align="center"><a href="https://github.com/drakestapleton/cuda.blood">CUDA</a> &nbsp;·&nbsp; <a href="https://github.com/drakestapleton/AMD.blood">AMD</a> &nbsp;·&nbsp; <b>Intel</b> &nbsp;·&nbsp; <a href="https://github.com/drakestapleton/Apple.blood">Apple</a> &nbsp;·&nbsp; <a href="https://github.com/drakestapleton/ARM.blood">ARM</a> &nbsp;·&nbsp; <a href="https://github.com/drakestapleton/x86.blood">x86</a> &nbsp;·&nbsp; <a href="https://github.com/drakestapleton/SPIR.blood">SPIR</a> &nbsp;·&nbsp; <a href="https://github.com/drakestapleton/WebGPU.blood">WebGPU</a><br><a href="https://github.com/drakestapleton">All my projects</a></p>
 <p align="center">
   <img src="media/brand/badge-license.png" alt="License: MIT" height="28">
   <a href="https://github.com/drakestapleton/omega-mv"><img src="media/brand/badge-compiler.png" alt="Compiler: Omega 2.1.7" height="28"></a>
@@ -12,7 +12,7 @@
 
 # Intel.blood: LLM kernels for Intel GPUs, compiled by Omega
 
-Omega writes Intel's own GPU machine code (Xe2 and Xe3) and SPIR-V straight from Omega source. With it, a small Llama model answers chat requests through Vulkan, on the Intel GPU when the machine has one. This is the early stage: one request at a time, checked in software and through Intel's Vulkan compiler, with the first run on an Intel card next.
+Omega writes Intel's own GPU machine code (Xe2 and Xe3) and SPIR-V straight from Omegese source. With it, a small Llama model answers chat requests through Vulkan, on the Intel GPU when the machine has one. This is the early stage: one request at a time, checked in software and through Intel's Vulkan compiler, with the first run on an Intel card next.
 
 <img src="media/brand/header-serve.png" alt="" width="100%">
 
@@ -103,7 +103,7 @@ The test driver ([check/test_driver.c](check/test_driver.c)) runs each kernel in
 
 ```mermaid
 flowchart LR
-  S["Omega source"] --> O(["omc<br/>Omega compiler"])
+  S["Omegese source"] --> O(["omc<br/>Omega compiler"])
   O --> X["Xe2 / Xe3<br/>machine code"]
   O --> V["OpenCL<br/>SPIR-V"]
   X --> G["Intel GPU"]
