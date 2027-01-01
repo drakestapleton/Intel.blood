@@ -12,21 +12,45 @@
 
 # Intel.blood: LLM kernels for Intel GPUs, compiled by Omega
 
-Omega writes Intel's own GPU machine code (Xe2 and Xe3) and OpenCL SPIR-V straight from Omega source. This is the early stage: the kernels are built and checked in software, and the first run on an Intel GPU is next.
+Omega writes Intel's own GPU machine code (Xe2 and Xe3) and SPIR-V straight from Omega source. With it, a small Llama model answers chat requests through Vulkan, on the Intel GPU when the machine has one. This is the early stage: one request at a time, checked in software and through Intel's Vulkan compiler, with the first run on an Intel card next.
 
 <img src="media/brand/header-serve.png" alt="" width="100%">
 
-## Build it
+## Chat with a model on your Intel GPU
+
+On Linux, x86-64 or 64-bit Arm, with Intel's Vulkan driver (Mesa):
+
+```sh
+git clone https://github.com/drakestapleton/Intel.blood && cd Intel.blood
+sh build.sh                       # builds everything; fetches the Omega compiler once
+MODEL=$(sh get-model.sh)          # SmolLM2-135M-Instruct, 269 MB
+out/intel-blood $MODEL --chat "What is the capital of France?" --n 48
+```
+
+To serve it over HTTP on your own machine:
+
+```sh
+out/intel-blood $MODEL --serve 8080 &
+curl -s localhost:8080/v1/chat/completions \
+  -d '{"messages": [{"role": "user", "content": "What is the capital of France?"}], "max_tokens": 48}'
+```
+
+The program is Omega from end to end. It calls `libvulkan.so.1` itself, writes its 15 SPIR-V kernels in memory at start and picks an Intel GPU ahead of any other device (`--device N` chooses one). The same runtime matched llama.cpp word for word on six answers, on an NVIDIA GPU, in [SPIR.blood](https://github.com/drakestapleton/SPIR.blood).
+
+- **Models:** plain Llama in safetensors files, F32, F16 or BF16.
+- **Text:** the SmolLM2 tokenizer and chat format. For other Llama models, send token numbers with `--ids 1,2,3` or `"prompt": [1, 2, 3]`.
+- **Server:** `/v1/chat/completions` and `/v1/completions`. Greedy answers, whole replies.
+
+## Build the Intel kernels
 
 On Linux, x86-64 or 64-bit Arm:
 
 ```sh
-git clone https://github.com/drakestapleton/Intel.blood && cd Intel.blood
-sh build.sh    # fetches the Omega compiler once, then builds everything into out/
-sh check.sh    # no GPU needed
+sh build.sh    # builds everything into out/
+sh check.sh    # full set with spirv-val and NumPy
 ```
 
-That gives you 12 native GPU kernels, the Xe2 and Xe3 launchers, the hardware qualification kit and the live OpenCL runner.
+That gives you the chat runtime, 12 native GPU kernels, the Xe2 and Xe3 launchers, the hardware qualification kit and the live OpenCL runner. The first build also fetches the compiler's source with git, to make a compiler that can call `libvulkan.so.1`.
 
 With an Intel GPU and its OpenCL driver, run the six LLM kernels on the card:
 
@@ -50,9 +74,13 @@ Run on 2026-12-31 with Omega 2.1.7, all in software:
 | The same six run in Omega's software executor | **6 of 6** bit exact to the reference |
 | Xe2 and Xe3 launcher self-tests and dry run | **pass** |
 | Live OpenCL runner, against a software test driver, on Arm and x86-64 | **6 of 6** bit exact |
+| The runtime's 15 Vulkan kernels, official validator | **15 of 15** pass |
+| The same 15 built by Intel's Vulkan driver (Mesa 25.2.8) for Arc B580, Lunar Lake and Panther Lake, with a stand-in GPU | **15 of 15** compile on each |
+| Chat runtime on 5 small test models, against two references, on Mesa's CPU driver | **pass** |
+| HTTP server | **24 of 24** requests answered or refused correctly |
 | Planted faults: cut-off kernel, tampered result, flipped result bit | **3 of 3** caught |
 
-The test driver ([check/test_driver.c](check/test_driver.c)) runs each kernel in software, so this proves the runner and not a GPU. The x86-64 run was under emulation.
+The test driver ([check/test_driver.c](check/test_driver.c)) runs each kernel in software, which proves out the runner ahead of a card run. The runtime and driver rows ran on x86-64.
 
 <img src="media/brand/header-models.png" alt="" width="100%">
 
@@ -86,9 +114,9 @@ flowchart LR
 
 ## Up next
 
-1. Run the [qualification kit](omega/gpu/intel/hw_qual) on an Arc B580 or B60 card.
+1. Run the chat and the [qualification kit](omega/gpu/intel/hw_qual) on an Arc B580 or B60 card.
 2. Switch on direct launch after that first run.
-3. Build the serving endpoint on top.
+3. Serve the chat from the native Xe kernels.
 
 <img src="media/brand/header-license.png" alt="" width="100%">
 

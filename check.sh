@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Drake Stapleton <drake@aienos.com>
 # Atlas at the direction of Drake Stapleton
-# Builds everything for this machine and checks it. No GPU is opened. Ends with INTEL_BLOOD_CHECK PASS.
+# Builds everything for this machine and checks it. Ends with INTEL_BLOOD_CHECK PASS.
+# The Llama runtime runs on the device it picks: an Intel GPU first, then any other Vulkan device.
+# INTEL_GPU=0 skips that part, and then no GPU is opened. The trained model is checked once
+# sh get-model.sh has fetched it, or from MODEL=folder.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")" && pwd); cd "$ROOT"
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT INT TERM
+T=$(mktemp -d); trap 'rc=$?; wait; rm -rf "$T"; exit $rc' EXIT; trap 'exit 130' INT TERM
 N=0; ok() { N=$((N + 1)); echo "PASS $*"; }; no() { echo "INTEL_BLOOD_CHECK FAIL $*" >&2; exit 1; }; skip() { echo "NOT_RUN $*"; }
 OMC=$(sh get-omc.sh); case "$OMC" in /*) ;; *) OMC=$ROOT/$OMC ;; esac; export OMC; B=$T/b
 sha256sum --quiet -c SOURCES.sha256 || no "omega/ differs from SOURCES.sha256"
@@ -39,4 +42,19 @@ if command -v "${CC:-cc}" >/dev/null 2>&1; then
   grep -q 'FAIL result comparison' "$T/o" || no "unexpected failure: $(tail -1 "$T/o")"
   ok "control: one flipped result bit makes the live runner fail"
 else skip "live runner check, no C compiler for the test driver"; fi
-echo "INTEL_BLOOD_CHECK PASS checks=$N gpu=NOT_RUN"
+# The Llama runtime, on the Vulkan device it picks itself. Needs NumPy and spirv-val.
+VK=NOT_RUN
+if [ "${INTEL_GPU:-1}" = 1 ] && command -v python3 >/dev/null 2>&1 && python3 -I check/vulkan_run.py --list > "$T/devs" 2>/dev/null && [ -s "$T/devs" ] \
+  && command -v spirv-val >/dev/null 2>&1 && python3 -I -c 'import numpy' 2>/dev/null; then
+  R="$B/intel-blood"; M=${MODEL:-models/SmolLM2-135M-Instruct}; W="the GPU driver would not open the device, it may be full or busy"
+  # part NAME FILE command...: 0 passed, 1 the device would not open. Anything else stops the check.
+  part() { w=$1; f=$2; shift 2; rc=0; python3 "$@" > "$f" 2>&1 || rc=$?; [ $rc -ne 75 ] || { skip "$w, $W"; return 1; }; [ $rc -eq 0 ] || no "$w: $(grep -v '^PASS' "$f" | tail -3)"; }
+  i=0; while [ $i -lt 15 ]; do "$B/kerndump" $i > "$T/k.spv" && spirv-val --target-env vulkan1.1 "$T/k.spv" || no "runtime kernel $i"; i=$((i + 1)); done
+  ok "the official validator accepts the runtime's 15 kernels"
+  mkdir "$T/rl" "$T/rm"
+  part "Llama runtime" "$T/r3" check/llama.py "$R" "$T/rl" --tolerant && { VK=$(sed -n 's/^device: //p' "$T/r3"); ok "Llama runtime, $VK: $(grep -c textbook "$T/r3") small models agree with two references"; }
+  if [ -f "$T/rl/m3/config.json" ]; then part "server" "$T/r4" check/server.py "$R" "$T/rl/m3" && ok "server, $(grep -c '^PASS' "$T/r4") requests answered or refused correctly"; fi
+  if [ -f "$M/model.safetensors" ]; then part "trained model" "$T/r5" check/model.py "$R" "$M" "$T/rm" && { sed 's/^PASS /  /' "$T/r5"; ok "trained model"; }
+  else skip "trained model, run sh get-model.sh first"; fi
+else skip "Llama runtime, needs a Vulkan driver, spirv-val and NumPy"; fi
+echo "INTEL_BLOOD_CHECK PASS checks=$N vulkan_device=\"$VK\" opencl_gpu=NOT_RUN"
