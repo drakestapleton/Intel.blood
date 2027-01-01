@@ -18,23 +18,22 @@ Omega writes Intel's own GPU machine code (Xe2 and Xe3) and OpenCL SPIR-V straig
 
 ## Build it
 
-On Linux x86-64:
+On Linux, x86-64 or 64-bit Arm:
 
 ```sh
-git clone https://github.com/drakestapleton/omega-mv && cd omega-mv
-git checkout ded69d01   # Omega 2.1.7
-{ printf 'target x86linux\nom2\n'; cat $(cat gpu/tile/compiler.units) gpu/tile/tilec.om; } \
-  | seed/out/omc-x86_64 > tilec && chmod +x tilec
-./tilec selftest
-./tilec emit-xe --chips seed/ng/target/chips.tsv --chip intel-xe2-b60 \
-  --op mxfp4_moe_gemm --out moe.bin --cert moe.cert
+git clone https://github.com/drakestapleton/Intel.blood && cd Intel.blood
+sh build.sh    # fetches the Omega compiler once, then builds everything into out/
+sh check.sh    # no GPU needed
 ```
 
-The Arc and Panther Lake launchers are built into the compiler:
+That gives you 12 native GPU kernels, the Xe2 and Xe3 launchers, the hardware qualification kit and the live OpenCL runner.
+
+With an Intel GPU and its OpenCL driver, run the six LLM kernels on the card:
 
 ```sh
-seed/out/omc-x86_64 --build-app intel-xe-launch --target x86linux --out xe-launch
-seed/out/omc-x86_64 --build-app intel-xe3-launch --target x86linux --out xe3-launch
+mkdir -p out/job && cp out/llm_* out/verify out/kit out/job/
+cd omega && ../out/job/kit ../out/job prepare
+../out/opencl-run ../out/job intel-gpu 0 0    # platform 0, device 0
 ```
 
 <img src="media/brand/header-scoreboard.png" alt="" width="100%">
@@ -49,7 +48,11 @@ Run on 2026-12-31 with Omega 2.1.7, all in software:
 | Xe2 (Arc Pro B60) and Xe3 (Panther Lake) kernels | **6 of 6** built for each |
 | OpenCL SPIR-V LLM kernels, official validator | **6 of 6** pass |
 | The same six run in Omega's software executor | **6 of 6** bit exact to the reference |
-| Xe launcher self-test and dry run | **pass** |
+| Xe2 and Xe3 launcher self-tests and dry run | **pass** |
+| Live OpenCL runner, against a software test driver, on Arm and x86-64 | **6 of 6** bit exact |
+| Planted faults: cut-off kernel, tampered result, flipped result bit | **3 of 3** caught |
+
+The test driver ([check/test_driver.c](check/test_driver.c)) runs each kernel in software, so this proves the runner and not a GPU. The x86-64 run was under emulation.
 
 <img src="media/brand/header-models.png" alt="" width="100%">
 
@@ -83,10 +86,9 @@ flowchart LR
 
 ## Up next
 
-1. Run the [qualification kit](https://github.com/drakestapleton/omega-mv/tree/main/gpu/intel/hw_qual) on an Arc B580 or B60 card.
+1. Run the [qualification kit](omega/gpu/intel/hw_qual) on an Arc B580 or B60 card.
 2. Switch on direct launch after that first run.
-3. Update the live OpenCL runner to the 2.1.7 program layout.
-4. Build the serving endpoint on top.
+3. Build the serving endpoint on top.
 
 <img src="media/brand/header-license.png" alt="" width="100%">
 
